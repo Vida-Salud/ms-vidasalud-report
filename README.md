@@ -20,8 +20,8 @@ appointments  ──►  Kafka: appointments.events  ──►  report  ──�
    proyección de la atención.
 4. Los endpoints calculan los KPIs sobre esa proyección, con consultas JPQL.
 
-Si un evento falla, se reintenta 3 veces con 1 segundo de espera. Si sigue fallando, se va al
-tópico `appointments.events.DLT` y el consumidor continúa con el siguiente, para que un mensaje
+Si un evento falla, se reintenta 3 veces (esperas de 1 s, 2 s y 4 s). Si sigue fallando, se va al
+tópico `appointments.events.report.DLT` y el consumidor continúa con el siguiente, para que un mensaje
 malo no bloquee la partición. Los eventos mal formados o inválidos no se reintentan: van directo
 al DLT, porque reintentarlos daría el mismo error.
 
@@ -121,7 +121,7 @@ Un `range` que no esté en la lista responde 400 con los valores permitidos.
 | Consumer group | `report-kpis` | Lleva su propio offset, independiente del de `audit` |
 | Concurrency | 3 | Una hebra por partición del tópico |
 | `auto-offset-reset` | `earliest` | Un grupo nuevo lee desde el principio y reconstruye la proyección |
-| DLT | `appointments.events.DLT` | 3 particiones, 3 réplicas, retención 14 días, `min.insync.replicas=2` |
+| DLT | `appointments.events.report.DLT` | 3 particiones, 3 réplicas, retención 14 días, `min.insync.replicas=2` |
 
 El JSON viaja sin encabezados de tipo: el tipo destino se fija en la configuración del
 consumidor (`spring.json.value.default.type`). Así este servicio no depende de las clases de
