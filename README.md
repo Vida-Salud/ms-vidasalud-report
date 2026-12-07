@@ -127,6 +127,10 @@ El JSON viaja sin encabezados de tipo: el tipo destino se fija en la configuraci
 consumidor (`spring.json.value.default.type`). Así este servicio no depende de las clases de
 `appointments`.
 
+Sí lee los headers de metadatos del record (`CabecerasEvento`): el `traceId` del header va al log, junto con
+`eventType`, `eventVersion` y `source`, y si `eventId` o `eventType` no coinciden con el payload el evento va al
+DLT. Si no vienen headers (eventos antiguos), se usa el payload. Detalle en `infra/docs/eventos-v1.md`.
+
 ## Tablas
 
 | Tabla | Para qué |

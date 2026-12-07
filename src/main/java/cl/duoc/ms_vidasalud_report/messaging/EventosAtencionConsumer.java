@@ -18,6 +18,11 @@ import java.util.stream.Collectors;
 /**
  * Consume {@code appointments.events}, valida el contrato y delega en {@link ProyeccionService}.
  * <p>
+ * Lee los headers del record ({@link CabecerasEvento}): el {@code traceId} del header va al MDC antes de
+ * validar nada, así hasta un evento inválido queda trazado; {@code eventType}, {@code eventVersion} y
+ * {@code source} se registran en el log; y si {@code eventId} o {@code eventType} no coinciden con el payload,
+ * el evento es inválido.
+ * <p>
  * Los errores se relanzan: el {@code DefaultErrorHandler} de {@code KafkaConsumidorConfig} decide
  * si reintentar o mandar el mensaje al DLT.
  */
@@ -38,14 +43,23 @@ public class EventosAtencionConsumer {
     @KafkaListener(topics = "${vidasalud.kafka.topico-eventos}")
     public void consumir(ConsumerRecord<String, EventoAtencion> registro) {
         EventoAtencion evento = registro.value();
+        CabecerasEvento cabeceras = CabecerasEvento.de(registro.headers());
         // El traceId del productor queda en el log de este servicio (logging.pattern.correlation).
-        try (var ignorado = MDC.putCloseable(MDC_TRACE_ID, evento != null ? evento.traceId() : null)) {
-            log.info("Evento recibido [topic={}, partition={}, offset={}, eventId={}, atencionId={}]",
+        String traceId = cabeceras.traceIdO(evento != null ? evento.traceId() : null);
+        try (var ignorado = MDC.putCloseable(MDC_TRACE_ID, traceId)) {
+            log.info("Evento recibido [topic={}, partition={}, offset={}, eventId={}, eventType={}, eventVersion={}, "
+                            + "source={}, atencionId={}]",
                     registro.topic(), registro.partition(), registro.offset(),
-                    evento != null ? evento.eventId() : null,
+                    evento != null ? evento.eventId() : cabeceras.eventId(),
+                    evento != null ? evento.type() : cabeceras.eventType(),
+                    cabeceras.eventVersion(), cabeceras.source(),
                     evento != null && evento.payload() != null ? evento.payload().atencionId() : null);
 
             validar(evento);
+            String diferencia = cabeceras.diferenciaCon(evento.eventId(), evento.type());
+            if (diferencia != null) {
+                throw new EventoInvalidoException("Evento inválido [eventId=%s]: %s".formatted(evento.eventId(), diferencia));
+            }
             proyeccionService.aplicar(evento);
         }
     }
