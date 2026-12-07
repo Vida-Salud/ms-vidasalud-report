@@ -123,6 +123,12 @@ Un `range` que no esté en la lista responde 400 con los valores permitidos.
 | `auto-offset-reset` | `earliest` | Un grupo nuevo lee desde el principio y reconstruye la proyección |
 | DLT | `appointments.events.report.DLT` | 3 particiones, 3 réplicas, retención 14 días, `min.insync.replicas=2` |
 
+**Retención.** `appointments.events` guarda los eventos **7 días**, aunque este servicio ya los haya leído. Por eso
+"leer desde el principio" (`auto-offset-reset: earliest` o un reset de offsets a `EARLIEST`) significa "desde hace 7
+días": si se pierde la proyección, se reconstruye con la última semana. Si report está caído más de 7 días, los
+eventos que no alcanzó a leer se borran y se pierden para él (los KPIs ya calculados siguen en Oracle). El DLT
+guarda **14 días**, el doble, para dar tiempo a revisar los mensajes fallidos a mano.
+
 El JSON viaja sin encabezados de tipo: el tipo destino se fija en la configuración del
 consumidor (`spring.json.value.default.type`). Así este servicio no depende de las clases de
 `appointments`.
